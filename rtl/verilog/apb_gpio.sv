@@ -89,30 +89,33 @@ module apb_gpio #(
   PDATA_SIZE = 8  //must be a multiple of 8
 )
 (
-  input                         PRESETn,
-                                PCLK,
-  input                         PSEL,
-  input                         PENABLE,
-  input      [             3:0] PADDR,
-  input                         PWRITE,
-  input      [PDATA_SIZE/8-1:0] PSTRB,
-  input      [PDATA_SIZE  -1:0] PWDATA,
-  output reg [PDATA_SIZE  -1:0] PRDATA,
-  output                        PREADY,
-  output                        PSLVERR,
+  input                         PRESETn,  // APB总线复位
+                                PCLK,     // APB时钟
 
-  output reg                    irq_o,
+  // APB总线控制信号
+  input                         PSEL,   // 选中
+  input                         PENABLE,  // 使能
+  input      [             3:0] PADDR,    // 地址
+  input                         PWRITE,   // 读写
+  input      [PDATA_SIZE/8-1:0] PSTRB,    // 字节选通
+  input      [PDATA_SIZE  -1:0] PWDATA,   // 写数据
 
-  input      [PDATA_SIZE  -1:0] gpio_i,
-  output reg [PDATA_SIZE  -1:0] gpio_o,
-                                gpio_oe
+  output reg [PDATA_SIZE  -1:0] PRDATA,   // 读数据
+  output                        PREADY,   // 准备好
+  output                        PSLVERR,  // 错误信号
+
+  output reg                    irq_o,    // 中断请求
+
+  input      [PDATA_SIZE  -1:0] gpio_i,   // 来自外部引脚的数据
+  output reg [PDATA_SIZE  -1:0] gpio_o,   // 输出到外部引脚的数据
+                                gpio_oe   // 输出使能
 );
   //////////////////////////////////////////////////////////////////
   //
   // Constants
   //
 
-  localparam PADDR_SIZE = $bits(PADDR);
+  localparam PADDR_SIZE = $bits(PADDR);   // 位宽
 
 
   localparam MODE      = 0,
