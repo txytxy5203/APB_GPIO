@@ -93,10 +93,12 @@ module apb_gpio #(
                                 PCLK,     // APB时钟
 
   // APB总线控制信号
-  input                         PSEL,   // 选中
+  
+  //CPU 选中这个 GPIO 模块
+  input                         PSEL,     // 选中  Peripheral Select   
   input                         PENABLE,  // 使能
   input      [             3:0] PADDR,    // 地址
-  input                         PWRITE,   // 读写
+  input                         PWRITE,   // 读写   1 write   0 read
   input      [PDATA_SIZE/8-1:0] PSTRB,    // 字节选通
   input      [PDATA_SIZE  -1:0] PWDATA,   // 写数据
 
@@ -129,7 +131,7 @@ module apb_gpio #(
              IRQ_ENA   = 8;
 
   //number of synchronisation flipflop stages on GPIO inputs
-  localparam INPUT_STAGES = 2;
+  localparam INPUT_STAGES = 2;    // 输入同步器的级数
 
 
   //////////////////////////////////////////////////////////////////
@@ -156,6 +158,31 @@ module apb_gpio #(
 
 
   //Input register, to prevent metastability
+  // 二维数组  [PDATA_SIZE-1:0] 位宽
+  //          [INPUT_STAGES] 级数
+  // 
+  // 外部引脚 (gpio_i)
+//     |
+//     v
+// [ 第一级同步器 ] input_regs[0]
+//     |
+//     v
+// [ 第二级同步器 ] input_regs[1]  ----->  in_reg (供CPU读取)
+//     |
+//     |---(打一拍)---> tr_in_dly_reg
+//     |                      |
+//     |--(当前值 vs 延迟值)--+---> 边沿检测 (tr_rising/falling_edge_reg)
+//     |                                      |
+//     |                +---------------------+
+//     |                |
+//     |                v
+//     |       [组合逻辑比较] tr_status (实时条件是否满足)
+//     |                |
+//     |                v (或运算更新)
+//     +-------> tr_stat_reg (中断挂起状态，软件写1清除)
+//                     |
+//                     v (与使能相与)
+//                 irq_o (最终中断输出)
   logic [PDATA_SIZE-1:0] input_regs [INPUT_STAGES];
 
 
@@ -174,8 +201,9 @@ module apb_gpio #(
     return PSEL & PENABLE & PWRITE;
   endfunction : is_write
 
-  //Is this a valid write to address 0x...?
-  //Take 'address' as an argument
+  // Is this a valid write to address 0x...?
+  // Take 'address' as an argument
+  // 判断当前是否为一个 指定地址的 有效写操作
   function automatic is_write_to_adr(input [PADDR_SIZE-1:0] address);
     return is_write() & (PADDR == address);
   endfunction : is_write_to_adr
