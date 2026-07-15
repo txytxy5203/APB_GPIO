@@ -208,19 +208,43 @@ module apb_gpio #(
     return is_write() & (PADDR == address);
   endfunction : is_write_to_adr
 
-  //What data is written?
-  //- Handles PSTRB, takes previous register/data value as an argument
-  function automatic [PDATA_SIZE-1:0] get_write_value (input [PDATA_SIZE-1:0] orig_val);
-    for (int n=0; n < PDATA_SIZE/8; n++)
-       get_write_value[n*8 +: 8] = PSTRB[n] ? PWDATA[n*8 +: 8] : orig_val[n*8 +: 8];
-  endfunction : get_write_value
+    // What data is written?
+    // - Handles PSTRB, takes previous register/data value as an argument
+    // 如果 PSTRB[n] 为 1，则用 PWDATA 对应字节替换原值
+    // 如果 PSTRB[n] 为 0，则保留原值（orig_val）对应字节
+    // 举例说明（假设 n=1）：
+    // n*8 = 8。
+    // [8 +: 8] 就是从 bit 8 开始，往上取 8 位，即 bit 15 到 bit 8，等价于 [15:8]
+    function automatic [PDATA_SIZE-1:0] get_write_value (input [PDATA_SIZE-1:0] orig_val);
+        for (int n=0; n < PDATA_SIZE/8; n++)
+            get_write_value[n*8 +: 8] = PSTRB[n] ? PWDATA[n*8 +: 8] : orig_val[n*8 +: 8];
+    endfunction : get_write_value
 
   //Clear bits on write
   //- Handles PSTRB
-  function automatic [PDATA_SIZE-1:0] get_clearonwrite_value (input [PDATA_SIZE-1:0] orig_val);
-    for (int n=0; n < PDATA_SIZE/8; n++)
-       get_clearonwrite_value[n*8 +: 8] = PSTRB[n] ? orig_val[n*8 +: 8] & ~PWDATA[n*8 +: 8] : orig_val[n*8 +: 8];
-  endfunction : get_clearonwrite_value
+    //   条件：PSTRB[n] 判断这个字节是否被写入。
+
+    // 如果没选中（0）：保持原值不变。
+
+    // 如果选中（1）：执行 orig_val & ~PWDATA。
+
+    // PWDATA 中为 1 的位，取反后变成 0，orig_val 与上 0 就变成了 0（清除成功）。
+
+    // PWDATA 中为 0 的位，取反后变成 1，orig_val 与上 1 保持原值。
+    // 举个 4 位的例子：
+
+    // 原始状态（orig_val）：0b1010（表示 bit1 和 bit3 有中断挂起）。
+
+    // 软件想清除 bit1，于是写 PWDATA = 0b0010。
+
+    // 硬件计算：orig_val & ~PWDATA = 1010 & ~(0010) = 1010 & 1101 = 1000。
+
+    // 结果：bit1 被成功清零，bit3 保持挂起。完美实现了“只清除写 1 的那一位”。
+    function automatic [PDATA_SIZE-1:0] get_clearonwrite_value (input [PDATA_SIZE-1:0] orig_val);
+        for (int n=0; n < PDATA_SIZE/8; n++)
+            get_clearonwrite_value[n*8 +: 8] = 
+                PSTRB[n] ? (orig_val[n*8 +: 8] & ~PWDATA[n*8 +: 8]) : orig_val[n*8 +: 8];
+    endfunction : get_clearonwrite_value
 
 
   //////////////////////////////////////////////////////////////////
@@ -231,9 +255,13 @@ module apb_gpio #(
   /*
    * APB accesses
    */
-  //The core supports zero-wait state accesses on all transfers.
-  //It is allowed to drive PREADY with a hard wired signal
+  // The core supports zero-wait state accesses on all transfers.
+  // PREADY（准备就绪）：硬拉高，表示 “零等待状态（Zero Wait State）”。
+  // CPU 发起读写后，不需要等待，这个 GPIO 模块立刻就能完成数据传输，速度极快。
+  // It is allowed to drive PREADY with a hard wired signal
   assign PREADY  = 1'b1; //always ready
+  // PSLVERR（从机错误）：硬拉低，表示 “永远不会出错”。
+  // 这个模块对任何地址的读写都会响应，不会报错。
   assign PSLVERR = 1'b0; //Never an error
 
 
@@ -241,56 +269,72 @@ module apb_gpio #(
    * APB Writes
    */
   //APB write to Mode register
+  // 异步复位 + 时钟上升沿触发标准写法
   always @(posedge PCLK,negedge PRESETn)
-    if      (!PRESETn              ) mode_reg <= {PDATA_SIZE{1'b0}};
-    else if ( is_write_to_adr(MODE)) mode_reg <= get_write_value(mode_reg);
+    if      (!PRESETn              ) 
+        mode_reg <= {PDATA_SIZE{1'b0}};
+    else if ( is_write_to_adr(MODE)) 
+        mode_reg <= get_write_value(mode_reg);
 
 
   //APB write to Direction register
   always @(posedge PCLK,negedge PRESETn)
-    if      (!PRESETn                   ) dir_reg <= {PDATA_SIZE{1'b0}};
-    else if ( is_write_to_adr(DIRECTION)) dir_reg <= get_write_value(dir_reg);
+    if      (!PRESETn                   ) 
+        dir_reg <= {PDATA_SIZE{1'b0}};
+    else if ( is_write_to_adr(DIRECTION)) 
+        dir_reg <= get_write_value(dir_reg);
 
 
   //APB write to Output register
   //treat writes to Input register same
   always @(posedge PCLK,negedge PRESETn)
-    if      (!PRESETn                  ) out_reg <= {PDATA_SIZE{1'b0}};
-    else if ( is_write_to_adr(OUTPUT) ||
-              is_write_to_adr(INPUT )  ) out_reg <= get_write_value(out_reg);
+    if      (!PRESETn                  ) 
+        out_reg <= {PDATA_SIZE{1'b0}};
+    else if ( is_write_to_adr(OUTPUT) ||  is_write_to_adr(INPUT )  ) 
+        out_reg <= get_write_value(out_reg);
 
 
   //APB write to Trigger Type register
   always @(posedge PCLK,negedge PRESETn)
-    if      (!PRESETn                 ) tr_type_reg <= {PDATA_SIZE{1'b0}};
-    else if ( is_write_to_adr(TR_TYPE)) tr_type_reg <= get_write_value(tr_type_reg);
+    if      (!PRESETn                 ) 
+        tr_type_reg <= {PDATA_SIZE{1'b0}};
+    else if ( is_write_to_adr(TR_TYPE)) 
+        tr_type_reg <= get_write_value(tr_type_reg);
 
 
   //APB write to Trigger Level/Edge0 register
   always @(posedge PCLK,negedge PRESETn)
-    if      (!PRESETn                 ) tr_lvl0_reg <= {PDATA_SIZE{1'b0}};
-    else if ( is_write_to_adr(TR_LVL0)) tr_lvl0_reg <= get_write_value(tr_lvl0_reg);
+    if      (!PRESETn                 ) 
+        tr_lvl0_reg <= {PDATA_SIZE{1'b0}};
+    else if ( is_write_to_adr(TR_LVL0)) 
+        tr_lvl0_reg <= get_write_value(tr_lvl0_reg);
 
 
   //APB write to Trigger Level/Edge1 register
   always @(posedge PCLK,negedge PRESETn)
-    if      (!PRESETn                 ) tr_lvl1_reg <= {PDATA_SIZE{1'b0}};
-    else if ( is_write_to_adr(TR_LVL1)) tr_lvl1_reg <= get_write_value(tr_lvl1_reg);
+    if      (!PRESETn                 ) 
+        tr_lvl1_reg <= {PDATA_SIZE{1'b0}};
+    else if ( is_write_to_adr(TR_LVL1)) 
+        tr_lvl1_reg <= get_write_value(tr_lvl1_reg);
 
 
   //APB write to Trigger Status register
   //Writing a '1' clears the status register
   always @(posedge PCLK,negedge PRESETn)
-    if      (!PRESETn                 ) tr_stat_reg <= {PDATA_SIZE{1'b0}};
-    else if ( is_write_to_adr(TR_STAT)) tr_stat_reg <= get_clearonwrite_value(tr_stat_reg) | tr_status;
-    else                                tr_stat_reg <= tr_stat_reg | tr_status;
+    if      (!PRESETn                 ) 
+        tr_stat_reg <= {PDATA_SIZE{1'b0}};
+    else if ( is_write_to_adr(TR_STAT)) 
+        tr_stat_reg <= get_clearonwrite_value(tr_stat_reg) | tr_status;
+    else                                
+        tr_stat_reg <= tr_stat_reg | tr_status;
 
 
   //APB write to Interrupt Enable register
-  always @(posedge PCLK,negedge PRESETn)
-    if      (!PRESETn                 ) irq_ena_reg <= {PDATA_SIZE{1'b0}};
-    else if ( is_write_to_adr(IRQ_ENA)) irq_ena_reg <= get_write_value(irq_ena_reg);
-
+    always @(posedge PCLK,negedge PRESETn)
+        if      (!PRESETn                 ) 
+            irq_ena_reg <= {PDATA_SIZE{1'b0}};
+        else if ( is_write_to_adr(IRQ_ENA)) 
+            irq_ena_reg <= get_write_value(irq_ena_reg);
 
   /*
    * APB Reads
