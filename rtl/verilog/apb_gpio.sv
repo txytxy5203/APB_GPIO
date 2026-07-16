@@ -106,6 +106,7 @@ module apb_gpio #(
   output                        PREADY,   // 准备好
   output                        PSLVERR,  // 错误信号
 
+  // GPIO 模块直接向 CPU 发一个 “电脉冲信号”
   output reg                    irq_o,    // 中断请求
 
   input      [PDATA_SIZE  -1:0] gpio_i,   // 来自外部引脚的数据
@@ -150,9 +151,12 @@ module apb_gpio #(
                          tr_stat_reg,
                          irq_ena_reg;
 
-  //Trigger registers
-  logic [PDATA_SIZE-1:0] tr_in_dly_reg,
-                         tr_rising_edge_reg,
+  // Trigger registers
+  // “中断引擎的内部齿轮”
+  
+  logic [PDATA_SIZE-1:0] tr_in_dly_reg,   // 把当前 in_reg 的值 打一拍（延迟一个时钟周期）。 用来和当前值做比较，从而检测出 上升沿 和 下降沿
+                         // 分别存储检测到的 上升沿 和 下降沿 标志（对应位为 1 表示该引脚发生了对应的边沿变化）
+                         tr_rising_edge_reg,  
                          tr_falling_edge_reg,
                          tr_status;
 
@@ -324,6 +328,8 @@ module apb_gpio #(
     if      (!PRESETn                 ) 
         tr_stat_reg <= {PDATA_SIZE{1'b0}};
     else if ( is_write_to_adr(TR_STAT)) 
+        // 这就像一个“锁存器”。只要 tr_status 变成 1（触发事件发生），状态位就会被置 1 并保持住
+        // 哪怕下一秒 tr_status 变回 0（电平恢复），状态位依然为 1。 
         tr_stat_reg <= get_clearonwrite_value(tr_stat_reg) | tr_status;
     else                                
         tr_stat_reg <= tr_stat_reg | tr_status;
@@ -339,28 +345,30 @@ module apb_gpio #(
   /*
    * APB Reads
    */
-  always @(posedge PCLK)
-    case (PADDR)
-      MODE     : PRDATA <= mode_reg;
-      DIRECTION: PRDATA <= dir_reg;
-      OUTPUT   : PRDATA <= out_reg;
-      INPUT    : PRDATA <= in_reg;
-      TR_TYPE  : PRDATA <= tr_type_reg;
-      TR_LVL0  : PRDATA <= tr_lvl0_reg;
-      TR_LVL1  : PRDATA <= tr_lvl1_reg;
-      TR_STAT  : PRDATA <= tr_stat_reg;
-      IRQ_ENA  : PRDATA <= irq_ena_reg;
-      default  : PRDATA <= {PDATA_SIZE{1'b0}};
-    endcase
+    always @(posedge PCLK)
+        case (PADDR)
+            MODE     : PRDATA <= mode_reg;
+            DIRECTION: PRDATA <= dir_reg;
+            OUTPUT   : PRDATA <= out_reg;
+            INPUT    : PRDATA <= in_reg;
+            TR_TYPE  : PRDATA <= tr_type_reg;
+            TR_LVL0  : PRDATA <= tr_lvl0_reg;
+            TR_LVL1  : PRDATA <= tr_lvl1_reg;
+            TR_STAT  : PRDATA <= tr_stat_reg;
+            IRQ_ENA  : PRDATA <= irq_ena_reg;
+            default  : PRDATA <= {PDATA_SIZE{1'b0}};
+        endcase
 
 
   /*
    * Internals
    */
   always @(posedge PCLK)
-    for (int n=0; n<INPUT_STAGES; n++)
-       if (n==0) input_regs[n] <= gpio_i;
-       else      input_regs[n] <= input_regs[n-1];
+    for (int n=0; n < INPUT_STAGES; n++)
+        if (n==0) 
+            input_regs[n] <= gpio_i;
+        else      
+            input_regs[n] <= input_regs[n-1];
 
   always @(posedge PCLK)
     in_reg <= input_regs[INPUT_STAGES-1];
@@ -420,6 +428,8 @@ module apb_gpio #(
    * Interrupt
    */
   always @(posedge PCLK, negedge PRESETn)
-    if (!PRESETn) irq_o <= 1'b0;
-    else          irq_o <= |(irq_ena_reg & tr_stat_reg);
+    if (!PRESETn) 
+        irq_o <= 1'b0;
+    else          
+        irq_o <= |(irq_ena_reg & tr_stat_reg);
 endmodule
