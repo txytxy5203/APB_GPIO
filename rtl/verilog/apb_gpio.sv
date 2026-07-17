@@ -403,40 +403,53 @@ module apb_gpio #(
    * Triggers
    */
 
-  //delay input register
+  // delay input register
+  // 存了当前值和上一个值 才可以判断出边缘变化（上升沿和下降沿）
   always @(posedge PCLK)
     tr_in_dly_reg <= in_reg;
 
 
-  //detect rising edge
-  always @(posedge PCLK, negedge PRESETn)
-    if (!PRESETn) tr_rising_edge_reg <= {PDATA_SIZE{1'b0}};
-    else          tr_rising_edge_reg <= in_reg & ~tr_in_dly_reg;
+	//detect rising edge
+	always @(posedge PCLK, negedge PRESETn)
+		if (!PRESETn) 
+			tr_rising_edge_reg <= {PDATA_SIZE{1'b0}};
+		else          
+			tr_rising_edge_reg <= in_reg & ~tr_in_dly_reg;
 
 
-  //detect falling edge
-  always @(posedge PCLK, negedge PRESETn)
-    if (!PRESETn) tr_falling_edge_reg <= {PDATA_SIZE{1'b0}};
-    else          tr_falling_edge_reg <= tr_in_dly_reg & ~in_reg;
+	//detect falling edge
+	always @(posedge PCLK, negedge PRESETn)
+		if (!PRESETn) 
+			tr_falling_edge_reg <= {PDATA_SIZE{1'b0}};
+		else          
+			tr_falling_edge_reg <= tr_in_dly_reg & ~in_reg;
 
 
   //trigger status
   always_comb
     for (int n=0; n<PDATA_SIZE; n++)
       case (tr_type_reg[n])
+	  	// 电平触发
         0: tr_status[n] = (tr_lvl0_reg[n] & ~in_reg[n]) |
                           (tr_lvl1_reg[n] &  in_reg[n]);
-        1: tr_status[n] = (tr_lvl0_reg[n] & tr_falling_edge_reg[n]) |
+        // 边沿触发
+		1: tr_status[n] = (tr_lvl0_reg[n] & tr_falling_edge_reg[n]) |
                           (tr_lvl1_reg[n] & tr_rising_edge_reg [n]);
       endcase
 
 
-  /*
-   * Interrupt
-   */
-  always @(posedge PCLK, negedge PRESETn)
-    if (!PRESETn) 
-        irq_o <= 1'b0;
-    else          
-        irq_o <= |(irq_ena_reg & tr_stat_reg);
+  	/*
+   	* Interrupt
+   	*/
+   	//  tr_status 是一个组合逻辑信号，它像一根神经，实时反映“当前是否满足触发条件”。
+
+	// 之前我们讲过的 tr_stat_reg（中断状态寄存器） 就是被这个 tr_status 驱动的：
+	// 当 tr_status 变为 1 时，tr_stat_reg 会被置 1 并锁存。
+	// 即使下一秒 tr_status 变回 0（比如边沿触发的情况），tr_stat_reg 依然保持为 1，直到软件写 1 清除它。
+	always @(posedge PCLK, negedge PRESETn)
+	if (!PRESETn) 
+		irq_o <= 1'b0;
+	else          
+		// 归约或（Reduction OR）   所有位 或
+		irq_o <= |(irq_ena_reg & tr_stat_reg);
 endmodule
