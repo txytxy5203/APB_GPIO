@@ -362,6 +362,7 @@ module apb_gpio #(
 
   /*
    * Internals
+   * GPIO内部核心逻辑
    */
   always @(posedge PCLK)
     for (int n=0; n < INPUT_STAGES; n++)
@@ -369,7 +370,8 @@ module apb_gpio #(
             input_regs[n] <= gpio_i;
         else      
             input_regs[n] <= input_regs[n-1];
-
+  // 外部信号变化后，in_reg 要延迟 2 个时钟周期 
+  // 才能看到变化（硬件稳定性的代价）。
   always @(posedge PCLK)
     in_reg <= input_regs[INPUT_STAGES-1];
 
@@ -382,11 +384,16 @@ module apb_gpio #(
       gpio_o[n] <= mode_reg[n] ? 1'b0 : out_reg[n];
 
 
+  // 
   // direction  mode          out_reg
   // 0=input                           disable transmitter-enable (output enable)
   // 1=output   0=push-pull            always enable transmitter
   //            1=open-drain  1=Hi-Z   disable transmitter
   //                          0=low    enable transmitter
+  
+  // 核心机制：gpio_oe 控制引脚输出缓冲器的使能开关。
+  // 如果 gpio_oe = 1：输出缓冲器打开，gpio_o 的电平会驱动到引脚上（引脚处于输出状态）。
+  // 如果 gpio_oe = 0：输出缓冲器关闭（高阻态，Z），引脚电平由外部电路决定（引脚处于输入状态）。
   always @(posedge PCLK)
     for (int n=0; n<PDATA_SIZE; n++)
       gpio_oe[n] <= dir_reg[n] & ~(mode_reg[n] ? out_reg[n] : 1'b0);
