@@ -1,35 +1,11 @@
-/////////////////////////////////////////////////////////////////////
-//   ,------.                    ,--.                ,--.          //
-//   |  .--. ' ,---.  ,--,--.    |  |    ,---. ,---. `--' ,---.    //
-//   |  '--'.'| .-. |' ,-.  |    |  |   | .-. | .-. |,--.| .--'    //
-//   |  |\  \ ' '-' '\ '-'  |    |  '--.' '-' ' '-' ||  |\ `--.    //
-//   `--' '--' `---'  `--`--'    `-----' `---' `-   /`--' `---'    //
-//                                             `---'               //
-//   APB4 GPIO Testbench (top)                                     //
-//                                                                 //
-/////////////////////////////////////////////////////////////////////
-//                                                                 //
-//             Copyright (C) 2020 ROA Logic BV                     //
-//             www.roalogic.com                                    //
-//                                                                 //
-//   This source file may be used and distributed without          //
-//   restriction provided that this copyright statement is not     //
-//   removed from the file and that any derivative work contains   //
-//   the original copyright notice and the associated disclaimer.  //
-//                                                                 //
-//    This soure file is free software; you can redistribute it    //
-//  and/or modify it under the terms of the GNU General Public     //
-//  License as published by the Free Software Foundation,          //
-//  either version 3 of the License, or (at your option) any later //
-//  versions. The current text of the License can be found at:     //
-//  http://www.gnu.org/licenses/gpl.html                           //
-//                                                                 //
-//    This source file is distributed in the hope that it will be  //
-//  useful, but WITHOUT ANY WARRANTY; without even the implied     //
-//  warranty of MERCHANTABILITY or FITTNESS FOR A PARTICULAR       //
-//  PURPOSE. See the GNU General Public License for more details.  //
-//                                                                 //
-/////////////////////////////////////////////////////////////////////
+/*
+   1. 生成时钟和复位
+   2. 实例化 DUT (apb_gpio) 和 Test 模块 (test)
+   3. 用 .* 把同名信号全部连接起来
+
+*/
+
+
 
 module testbench_top;
   parameter PDATA_SIZE        = 8;
@@ -61,12 +37,16 @@ module testbench_top;
   //
   // Clock & Reset
   //
+  // bit 二值逻辑
   bit PCLK, PRESETn;
   initial begin : gen_PCLK
       PCLK <= 1'b0;
       forever #10 PCLK = ~PCLK;
   end : gen_PCLK
 
+  // 时间线：    0ns          10ns              42ns
+  // PRESETn：  高 (1)  →→  低 (0)  →→→→→     高 (1)
+  // 状态：     初始无效     复位中 (持续32ns)   释放，正常工作
   initial begin : gen_PRESETn;
     PRESETn = 1'b1;
     //ensure falling edge of PRESETn
@@ -80,7 +60,8 @@ module testbench_top;
   /////////////////////////////////////////////////////////
   //
   // Instantiate the TB and DUT
-  //
+  // .* 的含义：它会自动去上一层作用域（这里是 testbench_top 模块） 中
+  // 寻找名字完全相同的信号，然后自动连接到该实例的同名端口上。
   test #( .PDATA_SIZE ( PDATA_SIZE ))
   tb ( .* );
 
