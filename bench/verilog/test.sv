@@ -1,36 +1,3 @@
-/////////////////////////////////////////////////////////////////////
-//   ,------.                    ,--.                ,--.          //
-//   |  .--. ' ,---.  ,--,--.    |  |    ,---. ,---. `--' ,---.    //
-//   |  '--'.'| .-. |' ,-.  |    |  |   | .-. | .-. |,--.| .--'    //
-//   |  |\  \ ' '-' '\ '-'  |    |  '--.' '-' ' '-' ||  |\ `--.    //
-//   `--' '--' `---'  `--`--'    `-----' `---' `-   /`--' `---'    //
-//                                             `---'               //
-//   APB GPIO Testbench (Tests)                                    //
-//                                                                 //
-/////////////////////////////////////////////////////////////////////
-//                                                                 //
-//             Copyright (C) 2020 ROA Logic BV                     //
-//             www.roalogic.com                                    //
-//                                                                 //
-//   This source file may be used and distributed without          //
-//   restriction provided that this copyright statement is not     //
-//   removed from the file and that any derivative work contains   //
-//   the original copyright notice and the associated disclaimer.  //
-//                                                                 //
-//    This soure file is free software; you can redistribute it    //
-//  and/or modify it under the terms of the GNU General Public     //
-//  License as published by the Free Software Foundation,          //
-//  either version 3 of the License, or (at your option) any later //
-//  versions. The current text of the License can be found at:     //
-//  http://www.gnu.org/licenses/gpl.html                           //
-//                                                                 //
-//    This source file is distributed in the hope that it will be  //
-//  useful, but WITHOUT ANY WARRANTY; without even the implied     //
-//  warranty of MERCHANTABILITY or FITTNESS FOR A PARTICULAR       //
-//  PURPOSE. See the GNU General Public License for more details.  //
-//                                                                 //
-/////////////////////////////////////////////////////////////////////
-
 module test #(
   parameter PDATA_SIZE        = 32
 )
@@ -118,40 +85,40 @@ module test #(
 
       repeat(5) @(posedge PCLK);
 
-      welcome_text();
+      welcome_text();                 // 打印logo
 
       //check reset values
-      test_reset_register_values();
+      test_reset_register_values();   // 检查复位值
 
       //basic IO test
-      test_io_basic();
+      test_io_basic();                // 穷举基础IO
 
       //random IO test
-      test_io_random();
+      test_io_random();               // 随机IO压力测试
 
       //clear STATUS register test
-      test_clear_status();
+      test_clear_status();            // 测试W1C清零
 
       //Trigger Level LOW test
-      test_trigger_level_low();
+      test_trigger_level_low();       // 低电平触发
 
       //Trigger level HI test
-      test_trigger_level_high();
+      test_trigger_level_high();      // 高电平触发
 
       //Trigger level random test
-      test_trigger_level_random();
+      test_trigger_level_random();    // 随机电平触发
 
       //Trigger Falling-Edge test
-      test_trigger_edge_fall();
+      test_trigger_edge_fall();       // 下降沿触发
 
       //Trigger Rising-Edge test
-      test_trigger_edge_rise();
+      test_trigger_edge_rise();       // 上升沿触发
 
       //Trigger Random-Edge test
-      test_trigger_edge_random();
+      test_trigger_edge_random();     // 随机边沿触发
 
       //IRQ test
-      test_irq();
+      test_irq();                     // 终极综合测试：中断
 
       //Finish simulation
       repeat (100) @(posedge PCLK);
