@@ -1,36 +1,6 @@
-/////////////////////////////////////////////////////////////////////
-//   ,------.                    ,--.                ,--.          //
-//   |  .--. ' ,---.  ,--,--.    |  |    ,---. ,---. `--' ,---.    //
-//   |  '--'.'| .-. |' ,-.  |    |  |   | .-. | .-. |,--.| .--'    //
-//   |  |\  \ ' '-' '\ '-'  |    |  '--.' '-' ' '-' ||  |\ `--.    //
-//   `--' '--' `---'  `--`--'    `-----' `---' `-   /`--' `---'    //
-//                                             `---'               //
-//   APB Master BFM                                                //
-//                                                                 //
-/////////////////////////////////////////////////////////////////////
-//                                                                 //
-//             Copyright (C) 2020 ROA Logic BV                     //
-//             www.roalogic.com                                    //
-//                                                                 //
-//   This source file may be used and distributed without          //
-//   restriction provided that this copyright statement is not     //
-//   removed from the file and that any derivative work contains   //
-//   the original copyright notice and the associated disclaimer.  //
-//                                                                 //
-//    This soure file is free software; you can redistribute it    //
-//  and/or modify it under the terms of the GNU General Public     //
-//  License as published by the Free Software Foundation,          //
-//  either version 3 of the License, or (at your option) any later //
-//  versions. The current text of the License can be found at:     //
-//  http://www.gnu.org/licenses/gpl.html                           //
-//                                                                 //
-//    This source file is distributed in the hope that it will be  //
-//  useful, but WITHOUT ANY WARRANTY; without even the implied     //
-//  warranty of MERCHANTABILITY or FITTNESS FOR A PARTICULAR       //
-//  PURPOSE. See the GNU General Public License for more details.  //
-//                                                                 //
-/////////////////////////////////////////////////////////////////////
-
+// write(address, data) 和 read(address) 把底层时序细节（PSEL、PENABLE、PREADY）完全隐藏了。
+// 上层测试用例（test.sv）只需关心“往哪个地址写什么数据”，而不需要关心“如何拉高 PSEL、等几个时钟周期”。
+// 这正是验证环境中最核心的抽象思维。
 module apb_master_bfm #(
   parameter PADDR_SIZE = 16,
   parameter PDATA_SIZE = 32
@@ -43,11 +13,11 @@ module apb_master_bfm #(
   output reg                    PSEL,
   output reg                    PENABLE,
   output reg [PADDR_SIZE  -1:0] PADDR,
-  output reg [PDATA_SIZE/8-1:0] PSTRB,
+  output reg [PDATA_SIZE/8-1:0] PSTRB,      // 字节选通
   output reg [PDATA_SIZE  -1:0] PWDATA,
   input      [PDATA_SIZE  -1:0] PRDATA,
   output reg                    PWRITE,
-  input                         PREADY,
+  input                         PREADY,     // 从机发出准备好了信号
   input                         PSLVERR
 );
 
@@ -62,11 +32,12 @@ module apb_master_bfm #(
     //Reset AHB Bus
     PSEL      = 1'b0;
     PENABLE   = 1'b0;
+    // 'hx 表示不定态
     PADDR     = 'hx;
     PSTRB     = 'hx;
     PWDATA    = 'hx;
     PWRITE    = 'hx;
-
+    // 等待复位释放（拉高）后才返回，确保后续任务不会在复位期间执行
     @(posedge PRESETn);
   endtask
 
@@ -81,13 +52,14 @@ module apb_master_bfm #(
     PSTRB   = strb;
     PWDATA  = data;
     PWRITE  = 1'b1;
-    @(posedge PCLK);
+    @(posedge PCLK);    // 建立 Setup Phase
 
     PENABLE = 1'b1;
-    @(posedge PCLK);
+    @(posedge PCLK);    // 数据使能阶段
 
-    while (!PREADY) @(posedge PCLK);
+    while (!PREADY) @(posedge PCLK);    // 等待握手完成（零等待或插入等待状态）
 
+    // 传输完成后，把所有控制信号置为安全状态
     PSEL    = 1'b0;
     PADDR   = {PADDR_SIZE{1'bx}};
     PSTRB   = {PDATA_SIZE/8{1'bx}};
