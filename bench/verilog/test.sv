@@ -61,8 +61,17 @@ module test #(
   );
 
 
+  // always @(posedge clk) begin
+  //     a <= b;   // 非阻塞赋值：先采样右端，结束后统一更新
+  //     c <= d;   // 这两句在同一个时刻同时完成，不互相影响
+  // end
+  // 这是一个 复位超时看门狗（Reset Timeout Watchdog）。
+  // 它的工作是确保 Testbench 不会因为复位信号没释放而“死锁”或“无限等待”
+
+  // initial 主线程 只触发一次
   initial
   begin
+      // 清零
       errors         = 0;
       reset_watchdog = 0;
       got_reset      = 0;
@@ -71,12 +80,15 @@ module test #(
       begin
           reset_watchdog++;
           @(posedge PCLK);
+          // 如果 got_reset 依然是 0（说明还没检测到复位释放）
+          // 并且 reset_watchdog 已经数到 1000 了（等了 1000 个周期）。
+          // 那就触发 $fatal，立即终止仿真并报错“复位没有来”
           if (!got_reset && reset_watchdog == 1000)
               $fatal(-1,"PRESETn not asserted\nTestbench requires an APB reset");
       end
   end
 
-
+  // 这个 always 块不是每个时钟周期都执行的循环，它更像一个事件触发器 + 单次执行器
   always @(negedge PRESETn)
   begin
       //wait for reset to negate
@@ -159,14 +171,20 @@ module test #(
     end
   endtask : finish_text
 
-
+  // task 被动——只能在 initial 或 always 块中被调用，不能独立运行
+  // 裁判员
   task check (
     input string           name,
     input [PDATA_SIZE-1:0] actual,
                            expected
   );
-    if (VERBOSE > 2) $display("Checking %s for %b==%b", name, actual, expected);
-    if (actual !== expected) error_msg(name, actual, expected);
+    // VERBOSE 是模块顶部的常量（默认为 0）
+    // 如果调试时把它改成 3，每次调用 check 都会把比对过程打印出来，方便追踪波形之外的细节。
+    if (VERBOSE > 2) 
+      $display("Checking %s for %b==%b", name, actual, expected);
+    if (actual !== expected)
+      // !==  严格比较  如果实际值是 x（不定态）或 z（高阻态），而期望值是 0 或 1，!== 会判定为不等，从而报错。
+      error_msg(name, actual, expected);
   endtask : check
 
 
@@ -182,6 +200,7 @@ module test #(
 
   /*
    * Reset Test. Test if all register are zero after reset
+   * 复位冒烟测试 芯片复位后，所有内部寄存器的值是否都恢复到了默认值（全 0）
    */
   task test_reset_register_values;
     logic [PDATA_SIZE-1:0] readdata;
@@ -222,7 +241,7 @@ module test #(
     logic [PDATA_SIZE-1:0] readdata;
 
     $display ("Basic IO test ...");
-
+    // 三重暴力循环枚举
     //basic output
     for (int mode=0; mode <= 1            ; mode++)
     for (int dir =0; dir  <= 1            ; dir++ )
