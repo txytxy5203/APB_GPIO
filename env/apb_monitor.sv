@@ -1,4 +1,5 @@
 class apb_monitor extends uvm_monitor;
+    // virtual interface 
     virtual apb_if.monitor vif;
     // 这是 UVM 中TLM（事务级建模）通信的核心组件
     // 你可以把它想象成一个“单向的、广播式的快递站”

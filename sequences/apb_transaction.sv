@@ -8,6 +8,10 @@ class apb_transaction extends uvm_sequence_item;
     rand bit [7:0] pwdata;  // 假设 PDATA_SIZE=8
     rand bit [0:0] pstrb;   // 8位数据时只有1个字节选通
 
+    // 读回的数据（由 monitor 或 driver 填充）
+    bit [7:0] prdata;
+
+
     // 这是 UVM 最强大的地方。你在 GPIO 项目里写 for (int d=0; d<256; d++) 是穷举 
     // 而这里你写 paddr inside {[0:8]} 是智能随机——仿真器会在 0~8 之间随机跳，而不是死板地按顺序跑
     // 如果后面你写 constraint paddr == 3;，随机就会锁定在 3，这叫重载约束，验证环境会变得极其灵活
@@ -24,6 +28,7 @@ class apb_transaction extends uvm_sequence_item;
         `uvm_field_int(pwrite, UVM_ALL_ON)
         `uvm_field_int(pwdata, UVM_ALL_ON)
         `uvm_field_int(pstrb, UVM_ALL_ON)
+        `uvm_field_int(prdata, UVM_ALL_ON)
     `uvm_object_utils_end
 
     // 构造
