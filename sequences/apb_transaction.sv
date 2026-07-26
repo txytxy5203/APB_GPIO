@@ -1,4 +1,5 @@
 // 一个继承uvm_sequence_item的class 理解成一个快递专用纸箱就行
+// CPU发给GPIO的控制命令
 class apb_transaction extends uvm_sequence_item;
     // rand 关键字：告诉仿真器：“这个变量是可以被随机化的”。
     // 当你调用 req.randomize() 时，仿真器会按规则自动帮你填值。
