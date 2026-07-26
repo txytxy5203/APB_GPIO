@@ -14,7 +14,6 @@ class apb_driver extends uvm_driver #(apb_transaction);
     endfunction
 
     // 永不停歇的流水线 
-    // 
     task run_phase(uvm_phase phase);
         forever begin
             // Driver 停下来等着 如果 Sequence（上层）还没发包裹，它就挂在这里不动
