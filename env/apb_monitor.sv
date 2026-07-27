@@ -26,7 +26,7 @@ class apb_monitor extends uvm_monitor;
         forever begin
             // 盯住时钟边沿
             @(posedge vif.PCLK);
-            // 监测到 PSEL 高且 PENABLE 高（有效传输）
+            // 监测到 PSEL 高且 PENABLE 高（只看有效传输周期）
             if (vif.PSEL && vif.PENABLE) begin
                 apb_transaction trans = apb_transaction::type_id::create("trans");
                 
@@ -37,7 +37,7 @@ class apb_monitor extends uvm_monitor;
                 trans.pstrb  = vif.PSTRB;
                 
                 // 打印日志
-                `uvm_info("MON", $sformatf("Addr=%0d, Write=%0d, Data=%0d", 
+                `uvm_info("APBMON", $sformatf("Addr=%0d, Write=%0d, Data=%0d", 
                     trans.paddr, trans.pwrite, trans.pwdata), UVM_MEDIUM)
                 
                 // 把包裹塞进网线 发射出去
