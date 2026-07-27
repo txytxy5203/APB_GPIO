@@ -10,4 +10,8 @@ interface gpio_if #(parameter PDATA_SIZE = 8) (input bit PCLK);
     modport monitor(
         input gpio_o, gpio_oe, irq_o 
     );
+
+    modport monitor_input (
+        input  gpio_i, gpio_o, gpio_oe, irq_o
+    );
 endinterface
