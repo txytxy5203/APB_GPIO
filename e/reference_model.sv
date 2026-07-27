@@ -45,9 +45,10 @@ class reference_model extends uvm_component;
              0: mode_reg = strb ? wdata : mode_reg;
              1: dir_reg  = strb ? wdata : dir_reg;
              2: out_reg  = strb ? wdata : out_reg;
-             3: ; // INPUT 是只读，写操作更新 out_reg（原始设计允许写 input 地址也更新 out_reg）
+             3: out_reg = strb ? wdata : out_reg; 
+                // INPUT 是只读，写操作更新 out_reg（原始设计允许写 input 地址也更新 out_reg）
                 // 实际 RTL: 写 INPUT 地址也会更新 out_reg（见原代码 `is_write_to_adr(INPUT)`）
-                out_reg = strb ? wdata : out_reg;
+                
              4: tr_type_reg = strb ? wdata : tr_type_reg;
              5: tr_lvl0_reg = strb ? wdata : tr_lvl0_reg;
              6: tr_lvl1_reg = strb ? wdata : tr_lvl1_reg;

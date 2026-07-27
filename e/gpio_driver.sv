@@ -10,8 +10,8 @@ class gpio_driver extends uvm_driver #(gpio_transaction);
     endfunction
 
     function void build_phase(uvm_phase phase);
-            if (!uvm_config_db #(virtual apb_if)::get(this, "", "vif", vif))
-            `uvm_fatal("NO_VIF", "Did not get apb_if!")
+            if (!uvm_config_db #(virtual gpio_if)::get(this, "", "vif", vif))
+            `uvm_fatal("NO_VIF", "Did not get gpio_if!")
     endfunction
 
     // 和 apb_driver 类似，永不停歇的流水线
